@@ -20,6 +20,8 @@ gem 'stimulus-rails'
 gem 'jbuilder'
 # There is a breaking change between version 2 and 3 of JSON which causes an argument error
 gem 'json', '~> 2.21.2'
+# Allows returning free formed structs
+gem 'ostruct'
 
 # Used to differentaite text
 gem 'diff-lcs'
