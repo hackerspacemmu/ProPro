@@ -1,4 +1,5 @@
 require 'test_helper'
+require 'minitest/mock'
 
 class CoursesControllerTest < ActionDispatch::IntegrationTest
   setup do
@@ -723,9 +724,13 @@ class CoursesControllerTest < ActionDispatch::IntegrationTest
     bad_csv = Tempfile.new(['bad', '.csv'])
     bad_csv.write("Wrong,Headers\n1,2\n")
     bad_csv.rewind
-    post handle_add_students_course_path(@course), params: { csv_file: Rack::Test::UploadedFile.new(bad_csv.path, 'text/csv') }
-    assert_redirected_to dashboard_path
-    assert_equal 'CSV file missing required headers', flash[:alert]
+    post handle_add_students_course_path(@course),
+         params: { csv_file: Rack::Test::UploadedFile.new(bad_csv.path, 'text/csv') },
+         headers: { 'HTTP_REFERER' => course_people_url(@course) }
+    assert_redirected_to course_people_url(@course)
+    follow_redirect!
+    assert_response :success
+    assert_select '#flash', text: /CSV file missing required headers/
   ensure
     solo_csv&.close!
     grouped_csv&.close!
