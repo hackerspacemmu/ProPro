@@ -159,6 +159,24 @@ class TopicsControllerTest < ActionDispatch::IntegrationTest
     assert_no_match 'Version 1 (Latest)', response.body
   end
 
+  test 'show renders topic overview and comments cleanly' do
+    student = create(:user, name: 'Global Student Commenter')
+    create(:enrolment, :student, user: student, course: @course, name_override: 'Topic Student Alias')
+
+    Comment.create!(user: @coordinator, location: @instance, text: 'Looks good to review')
+    Comment.create!(user: student, location: @instance, text: 'Student follow-up note')
+
+    sign_in @coordinator
+    get course_topic_path(@course, @topic)
+
+    assert_response :success
+    assert_includes response.body, 'Looks good to review'
+    assert_includes response.body, @coordinator.name
+    assert_includes response.body, 'Student follow-up note'
+    assert_includes response.body, 'Topic Student Alias'
+    assert_no_match 'Global Student Commenter', response.body
+  end
+
   private
 
   # A source topic whose approved instance carries a title and a description

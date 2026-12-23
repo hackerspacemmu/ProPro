@@ -36,6 +36,32 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_equal @lecturer, project.supervisor
   end
 
+  test 'show renders name_override for submitter, owners, and comments' do
+    @student.update!(name: 'Hidden Global Student')
+    @course.enrolments.find_by!(user: @student).update!(name_override: 'Project View Alias')
+    project = build_project
+    Comment.create!(user: @student, location: project.current_instance, text: 'Student note')
+
+    sign_in @lecturer
+    get course_project_path(@course, project)
+    assert_response :success
+    assert_includes response.body, 'Project View Alias'
+    assert_no_match 'Hidden Global Student', response.body
+  end
+
+  test 'create enqueues New_Student_Submission mailer with course name_override' do
+    @student.update!(name: 'Hidden Global Student')
+    @course.enrolments.find_by!(user: @student).update!(name_override: 'Mailer Alias')
+    sign_in @student
+
+    assert_enqueued_email_with GeneralMailer, :New_Student_Submission, params: ->(p) { p[:owner_name] == 'Mailer Alias' } do
+      post course_projects_path(@course), params: {
+        based_on_topic: "own_proposal_#{@lecturer_enr.id}",
+        fields: { @title_field.id.to_s => 'New Solo Proposal' }
+      }
+    end
+  end
+
   private
 
   def build_project

@@ -38,6 +38,32 @@ class GroupsControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test 'groups index full-page, HTMX search, and group show render name_override' do
+    member = create(:user, name: 'Global Member Name')
+    create(:enrolment, user: member, course: @course, name_override: 'Override Member Name')
+    create(:project_group_member, user: member, project_group: @group)
+
+    sign_in @coordinator
+    get course_groups_path(@course)
+    assert_response :success
+    assert_includes response.body, 'Override Member Name'
+    assert_no_match 'Global Member Name', response.body
+
+    get course_groups_path(@course), headers: { 'HTTP_HX_REQUEST' => 'true' }, params: { search_query: 'Override Member' }
+    assert_response :success
+    assert_includes response.body, 'Smoke Group'
+    assert_includes response.body, 'Override Member Name'
+
+    get course_groups_path(@course), headers: { 'HTTP_HX_REQUEST' => 'true' }, params: { search_query: 'Global Member' }
+    assert_response :success
+    assert_includes response.body, 'No groups match your current filters.'
+
+    get course_group_path(@course, @group)
+    assert_response :success
+    assert_includes response.body, 'Override Member Name'
+    assert_no_match 'Global Member Name', response.body
+  end
+
   def sign_in(user)
     post session_path, params: { email_address: user.email_address, password: 'password' }
   end

@@ -4,7 +4,12 @@ class Enrolment < ApplicationRecord
 
   has_many :projects, dependent: :destroy
   enum :role, { lecturer: 0, coordinator: 1, student: 2 }
+  normalizes :name_override, with: ->(n) { n.strip.presence }
   validates :supervisor_capacity_offset, numericality: { only_integer: true }, allow_nil: true
+
+  def display_name
+    name_override.presence || user.name
+  end
 
   # Enrolls a user in a course using a course code.
   # Validates that the course exists and that joining via course code is enabled.

@@ -29,6 +29,39 @@ class UserControllerTest < ActionDispatch::IntegrationTest
     assert_equal 'Hello', @user.description
   end
 
+  test 'global profile continues to show users.name unaffected by course name_override' do
+    course = create(:course)
+    create(:enrolment, user: @user, course: course, name_override: 'Course Alias Only')
+
+    sign_in @user
+    get user_profile_path
+    assert_response :success
+    assert_includes response.body, 'Final Test User'
+    assert_no_match 'Course Alias Only', response.body
+  end
+
+  test 'handle_claim updates global users.name while preserving course name_override' do
+    imported_course = create(:course)
+    other_course = create(:course)
+    invited = create(:user, name: 'CSV Name', has_registered: false)
+    enrolment = create(:enrolment, user: invited, course: imported_course, name_override: 'CSV Name')
+    create(:enrolment, user: invited, course: other_course, name_override: nil)
+    otp = Otp.create!(user: invited, token: SecureRandom.uuid, verify_only: false)
+
+    post user_handle_claim_path, params: {
+      token: otp.token,
+      name: 'My Real Name',
+      password: 'NewPassword123!',
+      password_confirmation: 'NewPassword123!'
+    }
+
+    assert_redirected_to '/session/new'
+    assert_equal 'My Real Name', invited.reload.name
+    assert_equal 'CSV Name', enrolment.reload.name_override
+    assert_equal 'CSV Name', invited.display_name_in(imported_course)
+    assert_equal 'My Real Name', invited.display_name_in(other_course)
+  end
+
   private
 
   def sign_in(user)

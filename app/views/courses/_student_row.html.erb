@@ -16,19 +16,20 @@
   </td>
 
   <td class="px-4 py-3 align-middle min-w-0">
+    <% student_name = enrolment&.display_name || student.name %>
     <div class="flex items-center gap-3 min-w-0">
       <div class="w-8 h-8 rounded-full <%= student.has_registered ? "bg-gray-200 text-gray-700" : "bg-outline-variant text-gray-500" %> flex items-center justify-center text-xs font-medium shrink-0">
         <% if student.has_registered %>
-          <%= student.name.first.upcase %>
+          <%= avatar_initial(student_name) %>
         <% else %>
           <span class="material-symbols-outlined text-[20px]">person</span>
         <% end %>
       </div>
       <div class="flex items-center gap-1.5 min-w-0">
         <%= link_to course_person_path(course, student.id),
-                    title: student.name,
+                    title: student_name,
                     class: "text-sm font-medium #{student.has_registered ? "text-gray-900" : "text-gray-700"} truncate min-w-0" do %>
-          <%= student.name %>
+          <%= student_name %>
         <% end %>
         <% unless student.has_registered %>
           <span class="inline-flex items-center align-middle gap-1 ml-1 whitespace-nowrap shrink-0">

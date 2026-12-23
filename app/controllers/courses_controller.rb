@@ -16,6 +16,7 @@ class CoursesController < ApplicationController
     @description = @course.course_description
     @lecturer_enrolment = @course.enrolments.find_by(user: current_user, role: :lecturer)
     @current_user_enrolment = @course.enrolments.find_by(user: current_user)
+    @student_name_overrides = @course.student_name_overrides
 
     if @course.grouped?
       @group = current_user.project_groups.find_by(course: @course)
@@ -103,54 +104,17 @@ class CoursesController < ApplicationController
   def handle_add_students
     authorize @course, :manage_students?
 
-    if params[:csv_file].blank? || params[:csv_file].content_type != 'text/csv'
+    csv_file = params[:csv_file]
+    if csv_file.blank? || !csv_file.respond_to?(:content_type) || csv_file.content_type != 'text/csv'
       redirect_back_or_to dashboard_path, alert: 'Please provide a CSV file from ebwise'
       return
     end
 
-    begin
-      csv_obj = CSV.parse(params[:csv_file].read, headers: true, liberal_parsing: true)
-    rescue StandardError
-      redirect_back_or_to dashboard_path, alert: 'CSV parsing failed'
-      return
-    end
-
-    columns_to_check = ['Last name', 'ID number', 'Email address']
-
-    columns_to_check.each do |column|
-      unless csv_obj.headers.include? column
-        redirect_back_or_to dashboard_path, alert: 'CSV file missing required headers'
-        return
-      end
-    end
-
-    if @course.grouped && !csv_obj.headers.include?('Group')
-      redirect_back_or_to dashboard_path, alert: 'Not grouped CSV file'
-      return
-    end
-
-    begin
-      ActiveRecord::Base.transaction do
-        # Remove the leading 'S-' from student IDs if present
-        csv_obj.each do |row|
-          instid = row['ID number']
-          row['ID number'] = instid&.replace(instid[2..]) if instid&.start_with?('S-')
-        end
-
-        if @course.grouped
-          student_hashmap = @course.parse_csv_grouped(csv_obj)
-          create_db_entries_grouped(student_hashmap, @course)
-        else
-          student_set = @course.parse_csv_solo(csv_obj)
-          create_db_entries_solo(student_set, @course)
-        end
-      end
-    rescue StandardError => e
-      redirect_back_or_to dashboard_path, alert: e.message
-      return
-    end
+    StudentCsvImporter.call(course: @course, csv_content: csv_file.read)
 
     redirect_to course_path(@course)
+  rescue StudentCsvImporter::ImportError => e
+    redirect_back_or_to dashboard_path, alert: e.message
   end
 
   def new
@@ -274,7 +238,11 @@ class CoursesController < ApplicationController
   def export_csv
     authorize @course, :export_csv?
 
-    @student_list = @course.enrolments.where(role: :student).includes(:user).map(&:user)
+    @student_enrolments = @course.enrolments.where(role: :student).includes(:user)
+    @student_list = @student_enrolments.map(&:user)
+    @student_name_overrides = @student_enrolments.each_with_object({}) do |enrolment, map|
+      map[enrolment.user_id] = enrolment.name_override if enrolment.name_override.present?
+    end
     @group_list = @course.grouped? ? @course.project_groups.includes(project_group_members: :user).to_a : []
 
     csv_content = generate_csv_export
@@ -414,98 +382,6 @@ class CoursesController < ApplicationController
     @capacity_result = SupervisorCapacityCalculator.new(@course).calculate
   end
 
-  def create_db_entries_grouped(hash_map, parent_course)
-    hash_map.keys.each do |group|
-      new_group = ProjectGroup.find_or_create_by!(group_name: group, course: parent_course)
-
-      hash_map[group].each do |group_member|
-        new_user = User.find_by(email_address: group_member[:email_address])
-
-        if new_user
-          new_user.update!(instid: group_member[:instid])
-
-          if new_user.enrolments.where(course: parent_course).empty?
-            GeneralMailer.with(
-              course: parent_course,
-              email_address: group_member[:email_address]
-            ).Course_Invite_Notification.deliver_later
-          end
-        else
-          result = UserCreator.call(
-            name: group_member[:name],
-            email: group_member[:email_address],
-            password: SecureRandom.base64(24),
-            verify_only: false,
-            instid: group_member[:instid]
-          )
-
-          GeneralMailer.with(
-            email_address: group_member[:email_address],
-            otp_token: result.otp_instance.token
-          ).ProPro_Invite.deliver_later
-
-          new_user = result.user
-        end
-
-        Enrolment.find_or_create_by!(
-          user: new_user,
-          course: parent_course,
-          role: :student
-        )
-
-        ProjectGroupMember.where(user: new_user).pluck(:project_group_id)
-        new_group_member = ProjectGroupMember.joins(:project_group).find_by(user: new_user, project_groups: { course: parent_course })
-
-        if new_group_member
-          new_group_member.update!(project_group: new_group)
-        else
-          ProjectGroupMember.create!(
-            user: new_user,
-            project_group: new_group
-          )
-        end
-      end
-    end
-  end
-
-  def create_db_entries_solo(student_set, parent_course)
-    student_set.each do |student|
-      new_user = User.find_by(email_address: student[:email_address])
-
-      if new_user
-        new_user.update!(instid: student[:instid])
-
-        if new_user.enrolments.where(course: parent_course).empty?
-          GeneralMailer.with(
-            course: parent_course,
-            email_address: student[:email_address]
-          ).Course_Invite_Notification.deliver_later
-        end
-      else
-        result = UserCreator.call(
-          name: student[:name],
-          email: student[:email_address],
-          password: SecureRandom.base64(24),
-          verify_only: false,
-          instid: student[:instid]
-        )
-
-        GeneralMailer.with(
-          email_address: student[:email_address],
-          otp_token: result.otp_instance.token
-        ).ProPro_Invite.deliver_later
-
-        new_user = result.user
-      end
-
-      Enrolment.find_or_create_by!(
-        user: new_user,
-        course: parent_course,
-        role: :student
-      )
-    end
-  end
-
   def create_lecturer_enrolments(lecturer_emails, parent_course)
     lecturer_emails.each do |email|
       next if email.blank?
@@ -544,19 +420,30 @@ class CoursesController < ApplicationController
 
   # CSV_export helpers
 
+  CSV_FORMULA_PREFIXES = /\A[=+\-@\t\r]/
+
+  def sanitize_csv_cell(value)
+    str = value.to_s
+    str.match?(CSV_FORMULA_PREFIXES) ? "'#{str}" : str
+  end
+
   def generate_csv_export
     template_fields = @course.project_template&.project_template_fields&.order(:id) || []
 
     CSV.generate do |csv|
-      csv << build_csv_headers(template_fields)
+      csv << build_csv_headers(template_fields).map { |cell| sanitize_csv_cell(cell) }
 
       if @course.grouped?
         @group_list.each do |group|
-          build_group_rows(group, template_fields).each { |row| csv << row }
+          build_group_rows(group, template_fields).each do |row|
+            csv << row.map { |cell| sanitize_csv_cell(cell) }
+          end
         end
       else
         @student_list.each do |student|
-          build_student_rows(student, template_fields).each { |row| csv << row }
+          build_student_rows(student, template_fields).each do |row|
+            csv << row.map { |cell| sanitize_csv_cell(cell) }
+          end
         end
       end
     end
@@ -598,7 +485,7 @@ class CoursesController < ApplicationController
     group.project_group_members.each do |member|
       user = member.user
       row = [
-        user.name || '',
+        @student_name_overrides[user.id].presence || user.name || '',
         user.instid || '',
         user.email_address || '',
         group.group_name || '',
@@ -624,7 +511,7 @@ class CoursesController < ApplicationController
     progress_updates_values = get_progress_updates_values(project)
 
     row = [
-      student.name || '',
+      @student_name_overrides[student.id].presence || student.name || '',
       student.instid || '',
       student.email_address || '',
       supervisor&.name || '',

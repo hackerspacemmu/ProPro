@@ -142,46 +142,9 @@ class Course < ApplicationRecord
     nil
   end
 
-  STUDENT_CSV_COLUMNS = ['Last name', 'ID number', 'Email address'].freeze
-
-  def parse_csv_grouped(csv_obj)
-    ret = {}
-
-    csv_obj.each do |row|
-      mapped_columns = STUDENT_CSV_COLUMNS.map { |col| row[col] }
-      # in the csv, an empty group still has a row, just that all columns of that row are not populated, this is valid
-      next if mapped_columns.all?(&:nil?)
-
-      # if it passed the previous check, it means that the current row is not ALL empty, but ONE OF the columns might still be, this is invalid
-      mapped_columns.each { |col| raise StandardError, 'Invalid CSV file' if col.nil? }
-
-      group = row['Group'].strip
-      ret[group] ||= Set[]
-      ret[group].add({
-                       name: row['Last name'].strip,
-                       instid: row['ID number'].strip,
-                       email_address: row['Email address'].strip
-                     })
-    end
-
-    ret
-  end
-
-  def parse_csv_solo(csv_obj)
-    ret = Set[]
-
-    csv_obj.each do |row|
-      mapped_columns = STUDENT_CSV_COLUMNS.map { |col| row[col] }
-      mapped_columns.each { |col| raise StandardError, 'Invalid CSV file' if col.nil? }
-
-      ret.add({
-                name: row['Last name'].strip,
-                instid: row['ID number'].strip,
-                email_address: row['Email address'].strip
-              })
-    end
-
-    ret
+  # Returns { user_id => name_override } for students in this course with an active override.
+  def student_name_overrides
+    enrolments.where(role: :student).where.not(name_override: nil).pluck(:user_id, :name_override).to_h
   end
 
   def students_with_status(status, student_list)

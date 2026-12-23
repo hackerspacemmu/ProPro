@@ -75,16 +75,17 @@
 
             <ul class="bg-surface border border-outline-variant rounded-card divide-y divide-outline-variant overflow-hidden shadow-none">
               <% @members.each do |member| %>
+                <% member_name = course_display_name(member.user, course: @course, name_overrides: @student_name_overrides) %>
                 <li class="flex items-center gap-4 px-4 sm:px-5 py-3.5 hover:bg-surface-hover transition-colors">
                   <div class="w-10 h-10 rounded-full bg-surface-variant-deep text-on-surface-strong flex items-center justify-center text-[14px] font-bold shrink-0 border border-outline-variant">
-                    <%= member.user.name.first.upcase %>
+                    <%= avatar_initial(member_name) %>
                   </div>
                   <div class="min-w-0 flex-1 flex flex-col md:flex-row md:items-center md:justify-between md:gap-4 gap-x-4">
                     <div class="min-w-0 flex flex-col">
                       <%= link_to course_person_path(@course, member.user.id),
-                                  title: member.user.name,
+                                  title: member_name,
                                   class: "text-[14px] font-medium text-on-surface-strong truncate min-w-0" do %>
-                        <%= member.user.name %>
+                        <%= member_name %>
                       <% end %>
                       <% if member.user.instid.present? %>
                         <span class="text-[12px] text-on-surface-muted font-mono mt-0.5">STUDENT ID: <%= member.user.instid %></span>
