@@ -82,7 +82,9 @@ class UserController < ApplicationController
   end
 
   def claim
-    @email = Otp.find_by(token: params[:token], verify_only: false).user.email_address
+    user = Otp.find_by(token: params[:token], verify_only: false).user
+    @email = user.email_address
+    @name = user.name
   rescue StandardError
     redirect_to login_path, alert: "Invalid token, perhaps you've already claimed your account? Try logging in."
   end

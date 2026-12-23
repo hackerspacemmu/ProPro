@@ -48,7 +48,7 @@
         <!-- Name Field -->
         <div class="space-y-1.5">
           <label class="block text-xs font-medium text-on-surface-variant uppercase tracking-wide">Name</label>
-          <%= form.search_field :name, placeholder: "Name", required: true, class: "w-full px-3.5 py-2.5 bg-surface text-on-surface border border-outline rounded-lg text-[14px] focus:outline-none focus:border-primary transition-colors" %>
+          <%= form.search_field :name, value: @name, placeholder: "Name", required: true, class: "w-full px-3.5 py-2.5 bg-surface text-on-surface border border-outline rounded-lg text-[14px] focus:outline-none focus:border-primary transition-colors" %>
         </div>
 
         <!-- Password Field -->
