@@ -1,6 +1,31 @@
 require 'test_helper'
 require 'support/with_clues'
 
+# Chrome 130+ rejects `origin: '*'` in CDP `Storage.clearDataForOrigin`, which
+# Capybara 3.40 calls in ChromeDriver#reset!. Clear storage and cookies directly
+# before navigating to about:blank instead.
+module CapybaraChromeResetPatch
+  def reset!
+    return unless @browser
+
+    switch_to_window(window_handles.first)
+    window_handles.slice(1..).each { |win| close_window(win) }
+
+    timer = Capybara::Helpers.timer(expire_in: 10)
+    begin
+      clear_storage
+      delete_all_cookies
+      @browser.navigate.to('about:blank')
+      wait_for_empty_page(timer)
+    rescue *unhandled_alert_errors
+      accept_unhandled_reset_alert
+      retry
+    end
+  end
+end
+
+Capybara::Selenium::Driver::ChromeDriver.prepend(CapybaraChromeResetPatch)
+
 # Headless Chrome, registered once so every browser test shares one driver
 # config (book §12.6.1): any future Chrome flag or logging pref lives here and
 # nowhere else. We use our own name rather than Rails' built-in :selenium so we
