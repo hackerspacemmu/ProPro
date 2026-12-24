@@ -27,8 +27,12 @@ class OverviewPresenter
 
   # Project Details — three states. Filled when EITHER description or file_link
   # is present (the mockup's "there's nothing here at all" only when BOTH blank).
-  def project_details_empty?        = @course_description.blank? && @file_link.blank?
-  def show_project_details_add_cta? = coordinator? && project_details_empty?
+  # Collapsible (default-collapsed) for lecturers/coordinators so action queues
+  # stay near the top; students always see the full brief.
+  def project_details_empty?             = @course_description.blank? && @file_link.blank?
+  def show_project_details_add_cta?      = coordinator? && project_details_empty?
+  def project_details_collapsible?       = !student? && !project_details_empty?
+  def project_details_default_collapsed? = project_details_collapsible?
 
   # My Submission — students only; the state is resolved by the controller.
   def show_my_submission? = student?

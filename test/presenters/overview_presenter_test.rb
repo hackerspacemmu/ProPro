@@ -62,4 +62,18 @@ class OverviewPresenterTest < ActiveSupport::TestCase
     assert_not presenter(enrolment: @coordinator_enrolment, toggle_topics: false).show_pending_topics?
     assert presenter(enrolment: @coordinator_enrolment, toggle_topics: true).show_pending_topics?
   end
+
+  test 'project_details_collapsible? and default_collapsed? are true only for non-students when filled' do
+    lecturer_enrolment = create(:enrolment, :lecturer, user: create(:user, :staff), course: @course)
+
+    assert presenter(enrolment: @coordinator_enrolment, description: 'Brief').project_details_collapsible?
+    assert presenter(enrolment: @coordinator_enrolment, description: 'Brief').project_details_default_collapsed?
+    assert presenter(enrolment: lecturer_enrolment, file_link: 'http://example.test/spec.pdf').project_details_collapsible?
+    assert presenter(enrolment: lecturer_enrolment, file_link: 'http://example.test/spec.pdf').project_details_default_collapsed?
+
+    assert_not presenter(enrolment: @coordinator_enrolment).project_details_collapsible?
+    assert_not presenter(enrolment: @coordinator_enrolment).project_details_default_collapsed?
+    assert_not presenter(enrolment: @student_enrolment, description: 'Brief').project_details_collapsible?
+    assert_not presenter(enrolment: @student_enrolment, description: 'Brief').project_details_default_collapsed?
+  end
 end
