@@ -58,9 +58,14 @@ class Project < ApplicationRecord
     current_instance&.title || title
   end
 
-  def owner_name
-    if owner.respond_to?(:name)
-      owner.name
+  def owner_name(name_overrides = nil)
+    if owner.is_a?(User)
+      override = if name_overrides.nil?
+                   owner.display_name_in(course)
+                 else
+                   name_overrides[owner_id]
+                 end
+      override.presence || owner.name
     elsif owner.respond_to?(:group_name)
       owner.group_name
     else

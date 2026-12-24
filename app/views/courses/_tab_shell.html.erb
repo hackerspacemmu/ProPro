@@ -21,6 +21,9 @@
                  current_user_enrolment: current_user_enrolment %>
 
       <div id="panel-<%= active %>" class="max-w-5xl mx-auto px-6 py-8">
+        <%= tag.div id: "flash", class: ("max-w-[800px] mx-auto" if active == "overview") do %>
+          <%= render "courses/flash" %>
+        <% end %>
         <%= yield %>
       </div>
 

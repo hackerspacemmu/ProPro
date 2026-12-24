@@ -1,4 +1,4 @@
-<%# locals: (project:, course:, current_instance:) %>
+<%# locals: (project:, course:, current_instance:, student_name_overrides: nil) %>
 
 <div class="bg-primary-container/40 border border-outline-variant rounded-[8px] p-6">
   <%# Title tier: status + supervisor timestamp + title %>
@@ -66,10 +66,11 @@
         <% submitter = current_instance.created_by %>
         <% submitted_at = current_instance.created_at %>
         <% if submitter %>
-          <%= link_to course_person_path(course, submitter.id), title: submitter.name, class: "group/person flex w-fit max-w-full items-center gap-3 min-h-10 -ml-2 pl-2 pr-3 py-1 rounded-lg hover:bg-white/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors" do %>
-            <span class="w-8 h-8 rounded-full bg-surface-variant-deep text-on-surface flex items-center justify-center text-[13px] font-medium shrink-0"><%= submitter.name.first.upcase %></span>
+          <% submitter_name = course_display_name(submitter, course: course, name_overrides: student_name_overrides) %>
+          <%= link_to course_person_path(course, submitter.id), title: submitter_name, class: "group/person flex w-fit max-w-full items-center gap-3 min-h-10 -ml-2 pl-2 pr-3 py-1 rounded-lg hover:bg-white/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors" do %>
+            <span class="w-8 h-8 rounded-full bg-surface-variant-deep text-on-surface flex items-center justify-center text-[13px] font-medium shrink-0"><%= avatar_initial(submitter_name) %></span>
             <span class="min-w-0">
-              <span class="block truncate text-[14px] font-medium text-on-surface group-hover/person:text-primary transition-colors"><%= submitter.name %></span>
+              <span class="block truncate text-[14px] font-medium text-on-surface group-hover/person:text-primary transition-colors"><%= submitter_name %></span>
               <span class="block text-[13px] text-on-surface-variant" title="<%= submitted_at&.strftime('%d %b %Y, %I:%M %p') %>"><%= time_ago_in_words(submitted_at) %> ago</span>
             </span>
           <% end %>
@@ -92,9 +93,10 @@
       <div class="flex flex-wrap gap-2">
         <% owners = project.owner.is_a?(User) ? [project.owner] : project.owner.users %>
         <% owners.each do |user| %>
+          <% owner_display_name = course_display_name(user, course: course, name_overrides: student_name_overrides) %>
           <%= link_to course_person_path(course, user.id), class: "inline-flex max-w-full items-center gap-2 rounded-full bg-surface border border-outline-variant pl-1 pr-3 py-1 hover:bg-white/80 transition-colors" do %>
-            <span class="w-6 h-6 rounded-full bg-surface-variant-deep text-on-surface flex items-center justify-center text-[11px] font-medium shrink-0"><%= user.name[0].upcase %></span>
-            <span class="min-w-0 truncate text-[13px] text-on-surface"><%= user.name %></span>
+            <span class="w-6 h-6 rounded-full bg-surface-variant-deep text-on-surface flex items-center justify-center text-[11px] font-medium shrink-0"><%= avatar_initial(owner_display_name) %></span>
+            <span class="min-w-0 truncate text-[13px] text-on-surface"><%= owner_display_name %></span>
           <% end %>
         <% end %>
       </div>

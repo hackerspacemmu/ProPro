@@ -34,6 +34,10 @@ module ParticipantBrowsing
     keys.any? { |key| params[key].present? && params[key] != 'all' }
   end
 
+  def student_display_name(user)
+    @student_name_overrides&.[](user.id).presence || user.name
+  end
+
   def search_groups(group_list, query)
     downcased_query = query.downcase
 
@@ -42,7 +46,7 @@ module ParticipantBrowsing
 
       group_name_match = group.group_name.downcase.include?(downcased_query)
       member_match = group.project_group_members.any? do |member|
-        member.user.name.downcase.include?(downcased_query)
+        student_display_name(member.user).downcase.include?(downcased_query)
       end
       title_match = project&.current_title&.downcase&.include?(downcased_query) || false
 
@@ -56,7 +60,7 @@ module ParticipantBrowsing
     student_list.select do |student|
       project = participant_project(student, 'User')
 
-      name_match  = student.name.downcase.include?(downcased_query)
+      name_match  = student_display_name(student).downcase.include?(downcased_query)
       id_match    = student.instid&.downcase&.include?(downcased_query) || false
       title_match = project&.current_title&.downcase&.include?(downcased_query) || false
 
@@ -96,7 +100,7 @@ module ParticipantBrowsing
     when 'supervisor'
       project&.supervisor&.name&.downcase || ''
     else
-      student.name.downcase
+      student_display_name(student).downcase
     end
   end
 

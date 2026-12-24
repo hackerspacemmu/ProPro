@@ -1,4 +1,4 @@
-<%# locals: (comments:, current_instance_id:, current_version:, latest_version:, new_comment:, topic:, course:) %>
+<%# locals: (comments:, current_instance_id:, current_version:, latest_version:, new_comment:, topic:, course:, student_name_overrides: nil) %>
 
 <section
   id="topic-comments"
@@ -40,6 +40,7 @@
           </div>
           <% version_comments.each do |comment| %>
             <% is_current_version = comment.location_id == current_instance_id %>
+            <% commenter_name = course_display_name(comment.user, course: course, name_overrides: student_name_overrides) %>
 
             <div class="group <%= is_current_version ? '' : 'opacity-60 hover:opacity-100 transition-opacity duration-300' %>">
               <%# Header row: avatar, name + time, delete. Body sits below at full width. %>
@@ -50,11 +51,11 @@
                     justify-center text-[13px] font-medium shrink-0
                   "
                 >
-                  <%= comment.user.name[0].upcase %>
+                  <%= avatar_initial(commenter_name) %>
                 </div>
 
                 <div class="flex-1 min-w-0 flex flex-wrap items-baseline gap-x-2">
-                  <span class="text-[14px] font-medium <%= Current.user == comment.user ? 'text-success' : 'text-on-surface' %>"><%= comment.user.name %></span>
+                  <span class="text-[14px] font-medium <%= Current.user == comment.user ? 'text-success' : 'text-on-surface' %>"><%= commenter_name %></span>
 
                   <span class="text-[12px] text-on-surface-variant whitespace-nowrap">
                     <% if comment.created_at > 3.days.ago %>

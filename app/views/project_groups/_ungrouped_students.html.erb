@@ -4,7 +4,7 @@
   <ul>
     <% students.each do |student| %>
       <li>
-        <%= student.name %>
+        <%= course_display_name(student, course: @course, name_overrides: @student_name_overrides) %>
         <%= student.email_address %>
 
         <%# Coordinator only — add student to a group %>

@@ -1,4 +1,4 @@
-<%# locals: (topic:, course:, current_instance:) %>
+<%# locals: (topic:, course:, current_instance:, student_name_overrides: nil) %>
 
 <div class="bg-primary-container/40 border border-outline-variant rounded-[8px] p-6">
   <div class="mb-6">
@@ -81,6 +81,7 @@
     <div>
       <div class="text-[11px] font-medium text-on-surface-variant uppercase tracking-wider mb-3">Submitted by</div>
       <% if submitter %>
+        <% submitter_name = course_display_name(submitter, course: course, name_overrides: student_name_overrides) %>
         <% submitter_path =
               if submitter_enrolment&.student?
                 course_person_path(course, submitter.id)
@@ -88,12 +89,12 @@
                 course_lecturer_path(course, submitter)
               end %>
         <div class="flex items-center gap-3">
-          <span class="w-8 h-8 rounded-full bg-surface-variant text-on-surface flex items-center justify-center text-[13px] font-medium border border-outline-variant shrink-0"><%= submitter.name.first.upcase %></span>
+          <span class="w-8 h-8 rounded-full bg-surface-variant text-on-surface flex items-center justify-center text-[13px] font-medium border border-outline-variant shrink-0"><%= avatar_initial(submitter_name) %></span>
           <span class="min-w-0">
             <% if submitter_path %>
-              <%= link_to submitter.name, submitter_path, class: "block truncate text-[14px] font-medium text-on-surface hover:text-primary transition-colors" %>
+              <%= link_to submitter_name, submitter_path, class: "block truncate text-[14px] font-medium text-on-surface hover:text-primary transition-colors" %>
             <% else %>
-              <span class="block truncate text-[14px] font-medium text-on-surface"><%= submitter.name %></span>
+              <span class="block truncate text-[14px] font-medium text-on-surface"><%= submitter_name %></span>
             <% end %>
             <span class="block text-[13px] text-on-surface-variant" title="<%= submitted_at&.strftime('%d %b %Y, %I:%M %p') %>"><%= time_ago_in_words(submitted_at) %> ago</span>
           </span>

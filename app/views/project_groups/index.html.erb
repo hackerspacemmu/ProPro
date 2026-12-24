@@ -153,11 +153,12 @@
                 <%# Member list %>
                 <ul class="space-y-1.5">
                   <% group.project_group_members.each do |membership| %>
+                    <% member_name = course_display_name(membership.user, course: @course, name_overrides: @student_name_overrides) %>
                     <li class="flex items-center gap-2">
                       <div class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-gray-200 text-[10px] font-bold text-gray-600 shrink-0">
-                        <%= membership.user.name.first.upcase %>
+                        <%= avatar_initial(member_name) %>
                       </div>
-                      <span class="text-sm text-gray-600 truncate"><%= membership.user.name %></span>
+                      <span class="text-sm text-gray-600 truncate"><%= member_name %></span>
                       <% if membership.user_id == group.leader_id %>
                         <span class="text-xs text-gray-400 shrink-0">(leader)</span>
                       <% end %>
@@ -181,12 +182,13 @@
           <% if @ungrouped_students.any? %>
             <div class="flex flex-col gap-2">
               <% @ungrouped_students.each do |student| %>
+                <% student_name = course_display_name(student, course: @course, name_overrides: @student_name_overrides) %>
                 <div class="flex items-center gap-2 border border-gray-200 rounded-[3px] px-3 py-2 bg-white">
                   <div class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-gray-200 text-[10px] font-bold text-gray-600 shrink-0">
-                    <%= student.name.first.upcase %>
+                    <%= avatar_initial(student_name) %>
                   </div>
                   <div class="leading-tight min-w-0">
-                    <span class="text-sm text-gray-800 block truncate"><%= student.name %></span>
+                    <span class="text-sm text-gray-800 block truncate"><%= student_name %></span>
                     <% if student.instid.present? %>
                       <span class="text-xs text-gray-400"><%= student.instid %></span>
                     <% end %>

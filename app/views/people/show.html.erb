@@ -2,10 +2,10 @@
 
 <%# --- Breadcrumbs --- %>
 <% breadcrumb :course, @course %>
-<% breadcrumb :course_participant_profile, @course, @student.name %>
+<% breadcrumb :course_participant_profile, @course, @student_display_name %>
 
 <% content_for :title do %>
-  <%= @student.name %>
+  <%= @student_display_name %>
   - Student Profile | ProPro
 <% end %>
 
@@ -41,12 +41,12 @@
             <div class="px-6 sm:px-8 pb-8">
               <div class="-mt-12 flex flex-col gap-4 sm:flex-row sm:gap-6">
                 <div class="w-24 h-24 bg-surface-variant-deep text-on-surface-strong border-4 border-surface-tint rounded-full flex items-center justify-center text-4xl font-bold shrink-0 shadow-none">
-                  <%= @student.name.first.upcase %>
+                  <%= avatar_initial(@student_display_name) %>
                 </div>
 
                 <div class="min-w-0 flex-1 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6 sm:pt-14">
                   <div class="min-w-0">
-                    <h1 id="student-name" class="text-[28px] leading-9 sm:text-[36px] sm:leading-[44px] font-normal text-on-surface-strong tracking-tight font-['DM_Sans'] break-words"><%= @student.name %></h1>
+                    <h1 id="student-name" class="text-[28px] leading-9 sm:text-[36px] sm:leading-[44px] font-normal text-on-surface-strong tracking-tight font-['DM_Sans'] break-words"><%= @student_display_name %></h1>
                     <div class="text-on-surface-variant text-[14px] mt-1 font-medium break-words">
                       <%= @student.email_address %>
                     </div>
@@ -100,7 +100,8 @@
               <%= render "projects/list_item",
                   project: @project,
                   path: course_project_path(@course, @project),
-                  linkable: policy(@project).show? %>
+                  linkable: policy(@project).show?,
+                  student_name_overrides: @student_name_overrides %>
             <% else %>
               <%= render "shared/empty_state",
                   heading: "No project has been submitted yet.",

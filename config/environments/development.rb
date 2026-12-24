@@ -41,16 +41,8 @@ Rails.application.configure do
   # Set localhost to be used by links generated in mailer templates.
   config.action_mailer.default_url_options = { host: 'localhost', port: 3000 }
 
-  ActionMailer::Base.smtp_settings = {
-    port: ENV.fetch('MAILGUN_SMTP_PORT', nil),
-    address: ENV.fetch('MAILGUN_SMTP_SERVER', nil),
-    user_name: ENV.fetch('MAILGUN_SMTP_LOGIN', nil),
-    password: ENV.fetch('MAILGUN_SMTP_PASSWORD', nil),
-    domain: 'localhost',
-    authentication: :plain
-  }
-
-  ActionMailer::Base.delivery_method = :smtp
+  config.action_mailer.delivery_method = :letter_opener_web
+  config.action_mailer.perform_deliveries = true
 
   # Print deprecation notices to the Rails logger.
   config.active_support.deprecation = :log

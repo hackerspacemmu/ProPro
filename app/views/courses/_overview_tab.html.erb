@@ -50,7 +50,7 @@
               path: course_project_path(@course, @presenter.submission),
               icon: icon,
               title: @presenter.submission.current_title,
-              meta_parts: [@presenter.submission.owner_name],
+              meta_parts: [@presenter.submission.owner_name(@student_name_overrides)],
               time_meta: "#{verb} #{time_ago_in_words(@presenter.submission.current_instance&.updated_at || @presenter.submission.updated_at)} ago",
               status: @presenter.submission_state,
               border_top: false do %>
@@ -80,6 +80,7 @@
       <%= render "courses/section_header", title: "Supervised Projects", count: @presenter.supervised_projects.size, section: "supervised-projects" %>
       <% if @presenter.supervised_projects.any? %>
         <%= render "shared/list", rows: @presenter.supervised_projects, partial: "projects/list_item", item: :project, borderless_first: true,
+            locals: { student_name_overrides: @student_name_overrides },
             container_attrs: { data: { collapsible_sections_target: "body", collapsible_sections_section: "supervised-projects" } } %>
       <% else %>
         <div class="<%= empty_state_classes %>" data-collapsible-sections-target="body" data-collapsible-sections-section="supervised-projects">
@@ -94,6 +95,7 @@
       <%= render "courses/section_header", title: "Pending Proposals", count: @presenter.pending_proposals.size, section: "pending-proposals" %>
       <% if @presenter.pending_proposals.any? %>
         <%= render "shared/list", rows: @presenter.pending_proposals, partial: "projects/list_item", item: :project, borderless_first: true,
+            locals: { student_name_overrides: @student_name_overrides },
             container_attrs: { data: { collapsible_sections_target: "body", collapsible_sections_section: "pending-proposals" } } %>
       <% else %>
         <div class="<%= empty_state_classes %>" data-collapsible-sections-target="body" data-collapsible-sections-section="pending-proposals">
@@ -108,6 +110,7 @@
       <%= render "courses/section_header", title: "Reviewed Proposals", count: @presenter.reviewed_proposals.size, section: "reviewed-proposals" %>
       <% if @presenter.reviewed_proposals.any? %>
         <%= render "shared/list", rows: @presenter.reviewed_proposals, partial: "projects/list_item", item: :project, borderless_first: true,
+            locals: { student_name_overrides: @student_name_overrides },
             container_attrs: { data: { collapsible_sections_target: "body", collapsible_sections_section: "reviewed-proposals" } } %>
       <% else %>
         <div class="<%= empty_state_classes %>" data-collapsible-sections-target="body" data-collapsible-sections-section="reviewed-proposals">

@@ -75,6 +75,34 @@ class LecturersControllerTest < ActionDispatch::IntegrationTest
     assert_no_match 'Supervisor Capacity', response.body
   end
 
+  test 'show renders student name_override across supervised, pending, and reviewed project lists' do
+    @student_user.update!(name: 'Hidden Student Global')
+    @course.enrolments.find_by!(user: @student_user).update!(name_override: 'Lecturer View Alias')
+
+    approved = create(:project, course: @course, owner: @student_user, owner_type: 'User',
+                                supervisor_enrolment: @lecturer_enrolment, status: :approved)
+    create(:project_instance, project: approved, supervisor_enrolment: @lecturer_enrolment,
+                              status: :approved, title: 'Approved Item')
+
+    pending = create(:project, course: @course, owner: @student_user, owner_type: 'User',
+                               supervisor_enrolment: @lecturer_enrolment, status: :pending)
+    create(:project_instance, project: pending, supervisor_enrolment: @lecturer_enrolment,
+                              status: :pending, title: 'Pending Item')
+
+    rejected = create(:project, course: @course, owner: @student_user, owner_type: 'User',
+                                supervisor_enrolment: @lecturer_enrolment, status: :rejected)
+    create(:project_instance, project: rejected, supervisor_enrolment: @lecturer_enrolment,
+                              status: :rejected, title: 'Rejected Item')
+
+    sign_in @coordinator_user
+    get course_lecturer_path(@course, @lecturer_user)
+    assert_response :success
+    assert_select '#lecturer-supervised-projects', text: /Lecturer View Alias/
+    assert_select '#lecturer-pending-proposals', text: /Lecturer View Alias/
+    assert_select '#lecturer-reviewed-proposals', text: /Lecturer View Alias/
+    assert_no_match 'Hidden Student Global', response.body
+  end
+
   private
 
   def sign_in(user)

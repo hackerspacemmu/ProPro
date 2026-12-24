@@ -19,7 +19,7 @@
     path: path,
     icon: icon,
     title: project.current_title,
-    meta_parts: [project.owner_name],
+    meta_parts: [project.owner_name(local_assigns[:student_name_overrides])],
     time_meta: "#{verb} #{time_ago_in_words(project.current_instance&.updated_at || project.updated_at)} ago",
     status: project.current_status,
     linkable: linkable %>

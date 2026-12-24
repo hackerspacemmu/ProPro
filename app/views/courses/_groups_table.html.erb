@@ -1,4 +1,4 @@
-<%# --- locals: course, groups, projects_by_owner, total_count, displayed_count, show_all, state, filters_active %>
+<%# --- locals: course, groups, projects_by_owner, total_count, displayed_count, show_all, state, filters_active, student_name_overrides %>
 <%# htmx re-render target on the Groups tab, rendered from BOTH the page path and
     the GroupsController#index htmx branch, so it only ever uses locals. `state` is the
     controller's :matched / :no_matches / :empty verdict (ADR 0018); the copy
@@ -35,7 +35,8 @@
                      project: group_project,
                      status: group_status,
                      supervisor: supervisor,
-                     expanded: filters_active %>
+                     expanded: filters_active,
+                     student_name_overrides: local_assigns[:student_name_overrides] %>
         <% end %>
       <% else %>
         <%= render "shared/table_empty_state",

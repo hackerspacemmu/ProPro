@@ -109,12 +109,13 @@
           <ul class="space-y-0 divide-y divide-gray-100">
             <% @my_group.project_group_members.each do |membership| %>
               <% member = membership.user %>
+              <% member_name = course_display_name(member, course: @course, name_overrides: @student_name_overrides) %>
               <% is_this_leader = member.id == @my_group.leader_id %>
 
               <li class="flex items-center justify-between py-2 first:pt-0" data-testid="member-row-<%= member.id %>">
                 <div class="flex items-center gap-2.5">
                   <div class="w-6 h-6 rounded-full bg-gray-200 shrink-0"></div>
-                  <span class="text-sm text-gray-800"><%= member.name %></span>
+                  <span class="text-sm text-gray-800"><%= member_name %></span>
                   <% if is_this_leader %>
                     <span class="text-xs text-gray-400">(leader)</span>
                   <% end %>
@@ -126,14 +127,14 @@
                           method: :patch,
                           params: { user_id: member.id },
                           class: "text-xs text-gray-400 hover:text-gray-600 transition-colors",
-                          form: { data: { confirm: "Make #{member.name} the group leader? You will lose leader privileges." } } do %>
+                          form: { data: { confirm: "Make #{member_name} the group leader? You will lose leader privileges." } } do %>
                       Promote
                     <% end %>
 
                     <%= button_to course_project_group_member_path(@course, @my_group, member),
                           method: :delete,
                           class: "text-xs text-red-400 hover:text-red-600 transition-colors",
-                          form: { data: { confirm: "Remove #{member.name} from the group?" } } do %>
+                          form: { data: { confirm: "Remove #{member_name} from the group?" } } do %>
                       Kick
                     <% end %>
                   </div>

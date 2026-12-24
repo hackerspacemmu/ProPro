@@ -31,6 +31,7 @@ class PeopleController < ApplicationController
 
     # One map lookup for the Students section's Remove-from-course action.
     @student_enrolment_map = @course.enrolments.where(role: :student).index_by(&:user_id)
+    @student_name_overrides = @student_enrolment_map.transform_values(&:name_override).compact
 
     @filtered_student_list = filtered_student_list
     @show_all = params[:show_all] == 'true'
@@ -73,6 +74,8 @@ class PeopleController < ApplicationController
 
     @student = @course.students.find(params[:id])
     @student_enrolment = @course.enrolments.find_by(user: @student, role: :student)
+    @student_display_name = @student_enrolment&.display_name || @student.name
+    @student_name_overrides = @course.student_name_overrides
     @project = student_project_for(@student, @projects_by_owner)
     @status = student_status(@student, @projects_by_owner)
     @current_instance = @project&.current_instance
