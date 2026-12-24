@@ -99,9 +99,10 @@ class TopicsController < ApplicationController
       @compare_next_fields = @current_fields
     end
 
-    @comments = @topic.comments.order(created_at: :asc)
+    @comments = @topic.comments.includes(:user).order(created_at: :asc)
     @new_comment = Comment.new
     @fields = @current_fields
+    @student_name_overrides = @course.student_name_overrides
   end
 
   def new

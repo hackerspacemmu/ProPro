@@ -325,11 +325,11 @@ Enrolment.create!(
   role: :student
 )
 
-Enrolment.create!(
+Enrolment.find_or_create_by!(
   user: student2,
   course: course_no_groups,
   role: :student
-)
+).update!(name_override: 'Student Two (Course Alias)')
 
 Enrolment.create!(
   user: student3,

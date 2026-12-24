@@ -46,4 +46,23 @@ class ProjectTest < ActiveSupport::TestCase
     assert_not result.new_record?
     assert_equal @instance, result
   end
+
+  test 'owner_name returns override for solo student project with and without map' do
+    @student.update!(name: 'Global Student')
+    @student_enrolment.update!(name_override: 'Course Student Alias')
+
+    assert_equal 'Course Student Alias', @project.owner_name
+    assert_equal 'Course Student Alias', @project.owner_name({ @student.id => 'Course Student Alias' })
+    assert_equal 'Global Student', @project.owner_name({})
+  end
+
+  test 'owner_name returns group_name for grouped project' do
+    grouped_course = create(:course, :grouped)
+    group = create(:project_group, course: grouped_course, group_name: 'Team Alpha')
+    lecturer_enr = create(:enrolment, :lecturer, user: @lecturer, course: grouped_course)
+    group_project = create(:project, course: grouped_course, owner: group, owner_type: 'ProjectGroup', supervisor_enrolment: lecturer_enr)
+
+    assert_equal 'Team Alpha', group_project.owner_name
+    assert_equal 'Team Alpha', group_project.owner_name({})
+  end
 end

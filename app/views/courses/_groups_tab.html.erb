@@ -86,7 +86,8 @@
              displayed_count: @filtered_group_list.count,
              show_all: @show_all,
              state: @group_list_state,
-             filters_active: @filters_active %>
+             filters_active: @filters_active,
+             student_name_overrides: @student_name_overrides %>
 
   <%= render "courses/add_students_modal", course: @course %>
 </section>

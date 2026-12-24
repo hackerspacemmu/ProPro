@@ -51,11 +51,14 @@ class CommentsController < ApplicationController
                  .uniq
                  .reject { |u| u == Current.user }
 
+    name_overrides = project.course.student_name_overrides
+    commenter_name = name_overrides[Current.user.id].presence || Current.user.name
+
     recipients.each do |recipient|
       GeneralMailer.with(
         email_address: recipient.email_address,
-        recipient: recipient.name,
-        commenter_name: Current.user.name,
+        recipient: name_overrides[recipient.id].presence || recipient.name,
+        commenter_name: commenter_name,
         comment_snippet: comment.text.truncate(50),
         course: project.course,
         project: project

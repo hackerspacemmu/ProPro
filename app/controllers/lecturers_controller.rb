@@ -40,6 +40,7 @@ class LecturersController < ApplicationController
 
     set_supervised_projects
     set_lecturer_topics
+    @student_name_overrides = @course.student_name_overrides
   end
 
   def promote_to_coordinator

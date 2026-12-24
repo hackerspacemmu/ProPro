@@ -28,4 +28,15 @@ class User < ApplicationRecord
   validates :email_address, presence: { message: 'cannot be empty' }, format: { with: /\A([^@\s]+)@((?:[-a-z0-9]+\.)+[a-z]{2,})\z/i, on: :create }, uniqueness: { case_sensitive: false }
   validates :password, length: { maximum: 72, message: 'must be less than 72 characters' }
   validates :name, presence: { message: 'cannot be blank' }
+
+  def display_name_in(course)
+    return name unless course
+
+    enrolment = if enrolments.loaded?
+                  enrolments.find { |e| e.course_id == course.id && e.student? }
+                else
+                  enrolments.find_by(course_id: course.id, role: :student)
+                end
+    enrolment&.name_override.presence || name
+  end
 end

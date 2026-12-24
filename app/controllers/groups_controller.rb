@@ -20,6 +20,7 @@ class GroupsController < ApplicationController
     # Groups tab lists every project group, confirmed or draft — drafts are
     # real memberships and must not vanish from the table.
     @group_list = @course.project_groups.includes(project_group_members: :user).to_a
+    @student_name_overrides = @course.student_name_overrides
 
     @filtered_group_list = filtered_group_list
     @show_all = params[:show_all] == 'true'
@@ -45,7 +46,8 @@ class GroupsController < ApplicationController
              displayed_count: @filtered_group_list.count,
              show_all: @show_all,
              state: @group_list_state,
-             filters_active: @filters_active
+             filters_active: @filters_active,
+             student_name_overrides: @student_name_overrides
            }
     nil
   end
@@ -58,6 +60,7 @@ class GroupsController < ApplicationController
 
     @group = @course.project_groups.find(params[:id])
     @members = @group.project_group_members.includes(:user)
+    @student_name_overrides = @course.student_name_overrides
     @project = group_project_for(@group, @projects_by_owner)
     @status = group_status(@group, @projects_by_owner)
     @current_instance = @project&.current_instance

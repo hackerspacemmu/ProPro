@@ -27,7 +27,7 @@
     <ul>
       <% group.project_group_members.each do |membership| %>
         <li>
-          <%= membership.user.name %>
+          <%= course_display_name(membership.user, course: @course, name_overrides: @student_name_overrides) %>
           <% if membership.user_id == group.leader_id %>
             <span>(Leader)</span>
           <% end %>

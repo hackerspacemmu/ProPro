@@ -1,4 +1,5 @@
 require 'test_helper'
+require 'minitest/mock'
 
 class CoursesControllerTest < ActionDispatch::IntegrationTest
   setup do
@@ -697,6 +698,146 @@ class CoursesControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_includes response.body, 'No topics are currently available.'
     assert_no_match 'No topics match your current filters.', response.body
+  end
+
+  test 'handle_add_students imports solo and grouped CSVs and flashes ImportError' do
+    sign_in @coordinator_user
+
+    solo_csv = Tempfile.new(['students', '.csv'])
+    solo_csv.write("Last name,ID number,Email address\nSolo Alias,S-501,solo.import@example.com\n")
+    solo_csv.rewind
+    post handle_add_students_course_path(@course), params: { csv_file: Rack::Test::UploadedFile.new(solo_csv.path, 'text/csv') }
+    assert_redirected_to course_path(@course)
+    imported = User.find_by!(email_address: 'solo.import@example.com')
+    assert_equal 'Solo Alias', imported.enrolments.find_by!(course: @course).name_override
+
+    grouped_course = create(:course, :grouped)
+    create(:enrolment, :coordinator, user: @coordinator_user, course: grouped_course)
+    grouped_csv = Tempfile.new(['grouped', '.csv'])
+    grouped_csv.write("Group,Last name,ID number,Email address\nTeam One,Grouped Alias,S-601,grouped.import@example.com\n")
+    grouped_csv.rewind
+    post handle_add_students_course_path(grouped_course), params: { csv_file: Rack::Test::UploadedFile.new(grouped_csv.path, 'text/csv') }
+    assert_redirected_to course_path(grouped_course)
+    grouped_user = User.find_by!(email_address: 'grouped.import@example.com')
+    assert_equal 'Grouped Alias', grouped_user.enrolments.find_by!(course: grouped_course).name_override
+
+    bad_csv = Tempfile.new(['bad', '.csv'])
+    bad_csv.write("Wrong,Headers\n1,2\n")
+    bad_csv.rewind
+    post handle_add_students_course_path(@course),
+         params: { csv_file: Rack::Test::UploadedFile.new(bad_csv.path, 'text/csv') },
+         headers: { 'HTTP_REFERER' => course_people_url(@course) }
+    assert_redirected_to course_people_url(@course)
+    follow_redirect!
+    assert_response :success
+    assert_select '#flash', text: /CSV file missing required headers/
+  ensure
+    solo_csv&.close!
+    grouped_csv&.close!
+    bad_csv&.close!
+  end
+
+  test 'handle_add_students does not swallow unexpected StandardError' do
+    sign_in @coordinator_user
+    csv = Tempfile.new(['boom', '.csv'])
+    csv.write("Last name,ID number,Email address\nAlice,S-1,alice@example.com\n")
+    csv.rewind
+
+    StudentCsvImporter.stub(:call, ->(*) { raise NoMethodError, 'unexpected bug' }) do
+      assert_raises(NoMethodError) do
+        post handle_add_students_course_path(@course), params: { csv_file: Rack::Test::UploadedFile.new(csv.path, 'text/csv') }
+      end
+    end
+  ensure
+    csv&.close!
+  end
+
+  test 'export_csv uses name_override, falls back to user name, and sanitizes formula-injection prefixes' do
+    @student_user.update!(name: 'Global Solo Name', instid: '12345')
+    @student_enrolment.update!(name_override: '=CMD|calc')
+    other_student = create(:user, name: 'Alice Smith', instid: '67890')
+    create(:enrolment, user: other_student, course: @course, name_override: nil)
+
+    extra_field = create(:project_template_field, project_template: @course.project_template, label: '+Header', field_type: :shorttext, applicable_to: :both)
+    project = create(:project, course: @course, owner: @student_user, supervisor_enrolment: @lecturer_enrolment, status: :pending)
+    instance = create(:project_instance, project: project, supervisor_enrolment: @lecturer_enrolment, created_by: @student_user, title: '-MinusTitle')
+    instance.project_instance_fields.create!(project_template_field: extra_field, value: '@AtValue')
+
+    other_project = create(:project, course: @course, owner: other_student, supervisor_enrolment: @lecturer_enrolment, status: :pending)
+    other_instance = create(:project_instance, project: other_project, supervisor_enrolment: @lecturer_enrolment, created_by: other_student, title: "\tTabTitle")
+    other_instance.project_instance_fields.create!(project_template_field: extra_field, value: "\rCrValue")
+
+    sign_in @coordinator_user
+    get export_csv_course_path(@course)
+    assert_response :success
+
+    rows = CSV.parse(response.body)
+    headers = rows.first
+    assert_includes headers, "'+Header"
+
+    solo_row = rows.find { |r| r[2] == @student_user.email_address }
+    assert_equal "'=CMD|calc", solo_row[0]
+    assert_equal '12345', solo_row[1]
+    assert_equal "'-MinusTitle", solo_row[5]
+    assert_equal "'@AtValue", solo_row[7]
+
+    other_row = rows.find { |r| r[2] == other_student.email_address }
+    assert_equal 'Alice Smith', other_row[0]
+    assert_equal '67890', other_row[1]
+    assert_equal "'\tTabTitle", other_row[5]
+    assert_equal "'\rCrValue", other_row[7]
+  end
+
+  test 'export_csv for grouped course uses name_override and sanitizes group names' do
+    grouped_course = create(:course, :grouped)
+    create(:enrolment, :coordinator, user: @coordinator_user, course: grouped_course)
+    student = create(:user, name: 'Global Member')
+    create(:enrolment, user: student, course: grouped_course, name_override: 'Grouped Course Alias')
+    group = create(:project_group, course: grouped_course, group_name: '=GroupFormula', confirmed: true)
+    create(:project_group_member, user: student, project_group: group)
+
+    sign_in @coordinator_user
+    get export_csv_course_path(grouped_course)
+    assert_response :success
+
+    rows = CSV.parse(response.body)
+    member_row = rows.find { |r| r[2] == student.email_address }
+    assert_equal 'Grouped Course Alias', member_row[0]
+    assert_equal "'=GroupFormula", member_row[3]
+  end
+
+  test 'overview tab renders name_override on my submission, supervised projects, pending and reviewed proposals' do
+    @student_user.update!(name: 'Hidden Global Name')
+    @student_enrolment.update!(name_override: 'Shown Course Alias')
+
+    approved = create(:project, course: @course, owner: @student_user, supervisor_enrolment: @coordinator_enrolment, status: :approved)
+    create(:project_instance, project: approved, supervisor_enrolment: @coordinator_enrolment, created_by: @student_user, status: :approved, title: 'Approved Title')
+
+    student2 = create(:user, name: 'Hidden Global Two')
+    create(:enrolment, user: student2, course: @course, name_override: 'Shown Alias Two')
+    pending = create(:project, course: @course, owner: student2, supervisor_enrolment: @coordinator_enrolment, status: :pending)
+    create(:project_instance, project: pending, supervisor_enrolment: @coordinator_enrolment, created_by: student2, status: :pending, title: 'Pending Title')
+
+    student3 = create(:user, name: 'Hidden Global Three')
+    create(:enrolment, user: student3, course: @course, name_override: 'Shown Alias Three')
+    rejected = create(:project, course: @course, owner: student3, supervisor_enrolment: @coordinator_enrolment, status: :rejected)
+    create(:project_instance, project: rejected, supervisor_enrolment: @coordinator_enrolment, created_by: student3, status: :rejected, title: 'Rejected Title')
+
+    sign_in @coordinator_user
+    get course_path(@course)
+    assert_response :success
+    assert_includes response.body, 'Shown Course Alias'
+    assert_includes response.body, 'Shown Alias Two'
+    assert_includes response.body, 'Shown Alias Three'
+    assert_no_match 'Hidden Global Name', response.body
+    assert_no_match 'Hidden Global Two', response.body
+    assert_no_match 'Hidden Global Three', response.body
+
+    sign_in @student_user
+    get course_path(@course)
+    assert_response :success
+    assert_select '#my-submission', text: /Shown Course Alias/
+    assert_no_match 'Hidden Global Name', response.body
   end
 
   private

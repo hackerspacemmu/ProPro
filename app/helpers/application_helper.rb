@@ -68,4 +68,19 @@ module ApplicationHelper
   def show_progress_tab?(course:, current_instance:)
     course.use_progress_updates && current_instance.status == 'approved'
   end
+
+  def course_display_name(user, course:, name_overrides: nil)
+    return '' unless user
+
+    override = if name_overrides.nil?
+                 user.display_name_in(course)
+               else
+                 name_overrides[user.id]
+               end
+    override.presence || user.name
+  end
+
+  def avatar_initial(name)
+    name.to_s.strip.first&.upcase.presence || '?'
+  end
 end

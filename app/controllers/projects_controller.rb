@@ -49,8 +49,9 @@ class ProjectsController < ApplicationController
       @compare_next_fields = @current_fields
     end
 
-    @comments = @project.comments.order(created_at: :asc)
+    @comments = @project.comments.includes(:user).order(created_at: :asc)
     @new_comment = Comment.new(user: current_user, location: @current_instance)
+    @student_name_overrides = @course.student_name_overrides
 
     return unless @course.use_progress_updates
 
@@ -263,7 +264,7 @@ class ProjectsController < ApplicationController
     GeneralMailer.with(
       email_address: @project.supervisor.email_address,
       supervisor_name: @project.supervisor.name,
-      owner_name: @course.grouped? ? @project.owner.group_name : @project.owner.name,
+      owner_name: @project.owner_name,
       course: @course,
       project: @project
     ).New_Student_Submission.deliver_later
@@ -360,7 +361,7 @@ class ProjectsController < ApplicationController
     if previous_supervisor_id != @project.supervisor.id || (new_instance_created && !is_approved)
       GeneralMailer.with(
         supervisor_name: @project.supervisor.name,
-        owner_name: @course.grouped? ? @project.owner.group_name : @project.owner.name,
+        owner_name: @project.owner_name,
         course: @course,
         project: @project
       ).New_Student_Submission.deliver_later
