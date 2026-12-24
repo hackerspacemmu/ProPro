@@ -27,6 +27,52 @@
         <% end %>
       </div>
     </div>
+  <% elsif @presenter.project_details_collapsible? %>
+    <%
+      collapsed = @presenter.project_details_default_collapsed?
+      has_body = @description.present?
+      file_label = (File.basename(URI.parse(@course.file_link).path.presence || "") rescue @course.file_link) if @course.file_link.present?
+    %>
+    <div class="rounded-[8px] w-full overflow-hidden border border-outline-variant bg-surface-tint">
+      <div class="flex items-center justify-between gap-3 px-6 py-4 bg-primary-container-alt/60">
+        <% if has_body %>
+          <div role="button" tabindex="0"
+               aria-expanded="<%= !collapsed %>"
+               data-action="click->collapsible-sections#toggle keydown->collapsible-sections#onKeydown"
+               data-collapsible-sections-target="toggle"
+               data-collapsible-sections-section="project-details"
+               class="flex items-center gap-3 min-w-0 flex-1 cursor-pointer group">
+            <div class="min-w-0">
+              <h4 class="text-[16px] font-medium truncate" style="color: var(--color-on-surface-strong);">Project Details</h4>
+              <p class="text-[13px] truncate" style="color: var(--color-on-surface-variant);"><%= @course.course_name %></p>
+            </div>
+            <span class="material-symbols-outlined text-on-surface-variant group-hover:text-on-surface-strong transition-all ml-auto shrink-0 <%= "rotate-180" if collapsed %>" data-collapsible-sections-chevron="hidden">expand_less</span>
+          </div>
+        <% else %>
+          <div class="min-w-0 flex-1">
+            <h4 class="text-[16px] font-medium truncate" style="color: var(--color-on-surface-strong);">Project Details</h4>
+            <p class="text-[13px] truncate" style="color: var(--color-on-surface-variant);"><%= @course.course_name %></p>
+          </div>
+        <% end %>
+        <% if @course.file_link.present? %>
+          <a class="text-decoration-none shrink-0 max-w-[40%] text-inherit" href="<%= @course.file_link %>" target="_blank" rel="noopener noreferrer">
+            <div class="flex items-center border border-outline bg-white pl-2 pr-3 py-1.5 rounded-[8px] hover:bg-surface-hover transition-colors cursor-pointer">
+              <div class="flex items-center justify-center mr-2 bg-primary-container text-primary rounded-[5px] w-[26px] h-[26px] shrink-0">
+                <span class="material-symbols-outlined text-[16px]">folder_zip</span>
+              </div>
+              <span class="font-medium text-[13px] truncate"><%= file_label %></span>
+            </div>
+          </a>
+        <% end %>
+      </div>
+      <% if has_body %>
+        <div class="p-6 border-t border-outline-variant bg-surface-tint <%= "hidden" if collapsed %>"
+             data-collapsible-sections-target="body"
+             data-collapsible-sections-section="project-details">
+          <p class="text-[0.9rem] sm:text-[1rem] leading-[1.5] whitespace-pre-line text-on-surface-variant break-words"><%= @description %></p>
+        </div>
+      <% end %>
+    </div>
   <% else %>
     <div class="rounded-[8px] w-full overflow-hidden">
       <div class="relative px-8 py-9 overflow-hidden" style="background: linear-gradient(135deg, var(--color-primary-container-alt) 0%, var(--color-primary-container) 100%);">

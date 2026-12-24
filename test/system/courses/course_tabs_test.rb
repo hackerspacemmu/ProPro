@@ -106,4 +106,18 @@ class CourseTabsTest < ApplicationSystemTestCase
 
     assert_selector 'nav[data-testid="content-tabs"] a[aria-current="page"]', text: 'Overview'
   end
+
+  test 'lecturer overview defaults project details collapsed with attachment visible and orders action queues first' do
+    @course.update!(course_description: 'Test course description', file_link: 'http://example.test/brief.pdf')
+    login_as @lecturer_user
+    visit course_path(@course)
+
+    assert_selector '#proposal-guidelines [data-collapsible-sections-section="project-details"][aria-expanded="false"]'
+    assert_selector '#proposal-guidelines [data-collapsible-sections-target="body"].hidden', visible: :all
+    assert_link 'brief.pdf', href: 'http://example.test/brief.pdf'
+    assert_selector '[data-collapsible-sections-storage-key-value]'
+
+    section_ids = all('#pending-proposals, #supervised-projects, #reviewed-proposals').map { |el| el[:id] }
+    assert_equal %w[pending-proposals supervised-projects reviewed-proposals], section_ids
+  end
 end
