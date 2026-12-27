@@ -107,7 +107,7 @@ class CourseTabsTest < ApplicationSystemTestCase
     assert_selector 'nav[data-testid="content-tabs"] a[aria-current="page"]', text: 'Overview'
   end
 
-  test 'lecturer overview defaults project details collapsed with attachment visible and orders action queues first' do
+  test 'lecturer overview defaults project details collapsed with attachment visible and demotes empty pending sections' do
     @course.update!(course_description: 'Test course description', file_link: 'http://example.test/brief.pdf')
     login_as @lecturer_user
     visit course_path(@course)
@@ -118,6 +118,73 @@ class CourseTabsTest < ApplicationSystemTestCase
     assert_selector '[data-collapsible-sections-storage-key-value]'
 
     section_ids = all('#pending-proposals, #supervised-projects, #reviewed-proposals').map { |el| el[:id] }
-    assert_equal %w[pending-proposals supervised-projects reviewed-proposals], section_ids
+    assert_equal %w[supervised-projects reviewed-proposals pending-proposals], section_ids
+    assert_selector '#pending-proposals [data-collapsible-sections-section="pending-proposals"][aria-expanded="false"]'
+    assert_selector '#pending-proposals [data-collapsible-sections-target="body"].hidden', visible: :all
+    assert_selector '#reviewed-proposals [data-collapsible-sections-section="reviewed-proposals"][aria-expanded="true"]'
+  end
+
+  test 'coordinator overview splits pending and reviewed topics and floats non-empty pending sections to the top' do
+    pending_project = create(:project, course: @course, supervisor_enrolment: @coordinator_enrolment, status: :pending)
+    create(:project_instance, project: pending_project, supervisor_enrolment: @coordinator_enrolment, created_by: @student_user, status: :pending, title: 'Pending Proposal Item')
+
+    redo_topic = create(:topic, course: @course, owner: @lecturer_user, ownership_type: :lecturer, status: :redo)
+    create(:topic_instance, topic: redo_topic, created_by: @lecturer_user, status: :redo, title: 'Stale Redo Topic')
+
+    login_as @coordinator_user
+    visit course_path(@course)
+
+    section_ids = all('#pending-proposals, #pending-topics, #supervised-projects, #reviewed-proposals, #reviewed-topics').map { |el| el[:id] }
+    assert_equal %w[pending-proposals supervised-projects reviewed-proposals reviewed-topics pending-topics], section_ids
+
+    within '#pending-proposals' do
+      assert_text 'Pending Proposal Item'
+    end
+    within '#reviewed-topics' do
+      assert_text 'Stale Redo Topic'
+    end
+    assert_selector '#pending-topics [data-collapsible-sections-section="pending-topics"][aria-expanded="false"]'
+  end
+
+  test 'coordinator overview floats pending lecturer topics, puts rejected topics in reviewed, and excludes own topics' do
+    pending_topic = create(:topic, course: @course, owner: @lecturer_user, ownership_type: :lecturer, status: :pending)
+    create(:topic_instance, topic: pending_topic, created_by: @lecturer_user, status: :pending, title: 'Pending Lecturer Topic')
+
+    rejected_topic = create(:topic, course: @course, owner: @lecturer_user, ownership_type: :lecturer, status: :rejected)
+    create(:topic_instance, topic: rejected_topic, created_by: @lecturer_user, status: :rejected, title: 'Rejected Lecturer Topic')
+
+    own_pending_topic = create(:topic, course: @course, owner: @coordinator_user, ownership_type: :lecturer, status: :pending)
+    create(:topic_instance, topic: own_pending_topic, created_by: @coordinator_user, status: :pending, title: 'Coordinator Own Pending Topic')
+
+    own_rejected_topic = create(:topic, course: @course, owner: @coordinator_user, ownership_type: :lecturer, status: :rejected)
+    create(:topic_instance, topic: own_rejected_topic, created_by: @coordinator_user, status: :rejected, title: 'Coordinator Own Rejected Topic')
+
+    login_as @coordinator_user
+    visit course_path(@course)
+
+    section_ids = all('#pending-proposals, #pending-topics, #supervised-projects, #reviewed-proposals, #reviewed-topics').map { |el| el[:id] }
+    assert_equal %w[pending-topics supervised-projects reviewed-proposals reviewed-topics pending-proposals], section_ids
+
+    assert_selector '#pending-topics [data-collapsible-sections-section="pending-topics"][aria-expanded="true"]'
+    within '#pending-topics' do
+      assert_text 'Pending Lecturer Topic'
+      assert_no_text 'Coordinator Own Pending Topic'
+      assert_no_text 'Rejected Lecturer Topic'
+    end
+
+    within '#reviewed-topics' do
+      assert_text 'Rejected Lecturer Topic'
+      assert_no_text 'Coordinator Own Rejected Topic'
+      assert_no_text 'Pending Lecturer Topic'
+    end
+  end
+
+  test 'coordinator overview hides pending and reviewed topic sections when topics are disabled' do
+    @course.update!(toggle_topics: false)
+    login_as @coordinator_user
+    visit course_path(@course)
+
+    assert_no_selector '#pending-topics'
+    assert_no_selector '#reviewed-topics'
   end
 end

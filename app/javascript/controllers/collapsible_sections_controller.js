@@ -1,8 +1,8 @@
 import { Controller } from "@hotwired/stimulus";
 
-// Expand/collapse for the Overview tab's sections (Supervised Projects,
-// Pending Proposals, Reviewed Proposals, Pending Topics) plus the
-// Collapse all / Expand all header toggle.
+// Expand/collapse for the Overview tab's sections (Project Details, Supervised
+// Projects, Pending Proposals, Reviewed Proposals, Pending Topics, Reviewed
+// Topics) plus the Collapse all / Expand all header toggle.
 //
 // Each section pairs a header ([data-collapsible-sections-target="toggle"])
 // with its row-list body ([data-collapsible-sections-target="body"]) by a
@@ -22,7 +22,10 @@ export default class extends Controller {
 
     this.bodyTargets.forEach((body) => {
       const section = body.dataset.collapsibleSectionsSection;
-      const collapsed = Object.prototype.hasOwnProperty.call(savedState, section)
+      const collapsed = Object.prototype.hasOwnProperty.call(
+        savedState,
+        section,
+      )
         ? Boolean(savedState[section])
         : body.classList.contains("hidden");
 
@@ -36,12 +39,13 @@ export default class extends Controller {
 
   toggle(event) {
     const header = event.currentTarget;
-    const body = this.findBody(header.dataset.collapsibleSectionsSection);
+    const section = header.dataset.collapsibleSectionsSection;
+    const body = this.findBody(section);
     if (!body) return;
 
     const collapsed = body.classList.toggle("hidden");
     this.setChevron(header, collapsed);
-    this.saveState();
+    this.saveSectionState(section, collapsed);
     this.syncToggleAll();
   }
 
@@ -106,21 +110,35 @@ export default class extends Controller {
     try {
       const raw = window.localStorage.getItem(this.storageKeyValue);
       const parsed = raw ? JSON.parse(raw) : {};
-      return parsed && typeof parsed === "object" ? parsed : {};
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+        ? parsed
+        : {};
     } catch {
       return {};
     }
   }
 
+  saveSectionState(section, collapsed) {
+    if (!this.hasStorageKeyValue || !this.storageKeyValue) return;
+
+    const state = this.loadState();
+    state[section] = collapsed;
+    this.writeState(state);
+  }
+
   saveState() {
     if (!this.hasStorageKeyValue || !this.storageKeyValue) return;
 
-    const state = {};
+    const state = this.loadState();
     this.bodyTargets.forEach((body) => {
       state[body.dataset.collapsibleSectionsSection] =
         body.classList.contains("hidden");
     });
 
+    this.writeState(state);
+  }
+
+  writeState(state) {
     try {
       window.localStorage.setItem(this.storageKeyValue, JSON.stringify(state));
     } catch {
