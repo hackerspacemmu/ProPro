@@ -1,7 +1,7 @@
 <%# Overview — the first content tab on courses/show (renamed from "Project Details").
     A max-w-[800px] centered column consolidating the Project Details card plus the
-    Supervised Projects, Pending Proposals, Reviewed Proposals, and Pending Topics
-    sections (per course_show.html.erb mockup). Sections collapse via the
+    Supervised Projects, Pending Proposals, Reviewed Proposals, Pending Topics, and
+    Reviewed Topics sections (per course_show.html.erb mockup). Sections collapse via the
     collapsible-sections Stimulus controller; each section's border lives on the
     section header itself. Section visibility is gated by @presenter
     (OverviewPresenter) — hidden sections are not rendered at all.
@@ -14,7 +14,7 @@
 
 <div class="max-w-[800px] mx-auto"
      data-controller="collapsible-sections"
-     data-collapsible-sections-storage-key-value="propro:overview-sections:course:<%= @course.id %>">
+     data-collapsible-sections-storage-key-value="propro:overview-sections:user:<%= current_user.id %>:course:<%= @course.id %>">
   <%= render "courses/project_details_card" %>
 
 <%# My Submission — students only, single-item section (not collapsible). The
@@ -76,62 +76,80 @@
     </div>
   <% end %>
 
-  <% if @presenter.show_pending_proposals? %>
-    <div class="mb-8" id="pending-proposals">
-      <%= render "courses/section_header", title: "Pending Proposals", count: @presenter.pending_proposals.size, section: "pending-proposals" %>
-      <% if @presenter.pending_proposals.any? %>
-        <%= render "shared/list", rows: @presenter.pending_proposals, partial: "projects/list_item", item: :project, borderless_first: true,
-            locals: { student_name_overrides: @student_name_overrides },
-            container_attrs: { data: { collapsible_sections_target: "body", collapsible_sections_section: "pending-proposals" } } %>
-      <% else %>
-        <div class="<%= empty_state_classes %>" data-collapsible-sections-target="body" data-collapsible-sections-section="pending-proposals">
-          Proposals that are pending review from you will appear here.
-        </div>
-      <% end %>
-    </div>
-  <% end %>
-
-  <% if @presenter.show_pending_topics? %>
-    <div class="mb-8" id="pending-topics">
-      <%= render "courses/section_header", title: "Pending Topics", count: @presenter.pending_topics.size, section: "pending-topics" %>
-      <% if @presenter.pending_topics.any? %>
-        <%= render "shared/list", rows: @presenter.pending_topics, partial: "courses/topic_item", item: :topic, borderless_first: true,
-            container_attrs: { data: { collapsible_sections_target: "body", collapsible_sections_section: "pending-topics" } } %>
-      <% else %>
-        <div class="<%= empty_state_classes %>" data-collapsible-sections-target="body" data-collapsible-sections-section="pending-topics">
-          Topics that are pending review from you will appear here.
-        </div>
-      <% end %>
-    </div>
-  <% end %>
-
-  <% if @presenter.show_supervised_projects? %>
-    <div class="mb-8" id="supervised-projects">
-      <%= render "courses/section_header", title: "Supervised Projects", count: @presenter.supervised_projects.size, section: "supervised-projects" %>
-      <% if @presenter.supervised_projects.any? %>
-        <%= render "shared/list", rows: @presenter.supervised_projects, partial: "projects/list_item", item: :project, borderless_first: true,
-            locals: { student_name_overrides: @student_name_overrides },
-            container_attrs: { data: { collapsible_sections_target: "body", collapsible_sections_section: "supervised-projects" } } %>
-      <% else %>
-        <div class="<%= empty_state_classes %>" data-collapsible-sections-target="body" data-collapsible-sections-section="supervised-projects">
-          Projects that are approved by you will appear here.
-        </div>
-      <% end %>
-    </div>
-  <% end %>
-
-  <% if @presenter.show_reviewed_proposals? %>
-    <div class="mb-8" id="reviewed-proposals">
-      <%= render "courses/section_header", title: "Reviewed Proposals", count: @presenter.reviewed_proposals.size, section: "reviewed-proposals" %>
-      <% if @presenter.reviewed_proposals.any? %>
-        <%= render "shared/list", rows: @presenter.reviewed_proposals, partial: "projects/list_item", item: :project, borderless_first: true,
-            locals: { student_name_overrides: @student_name_overrides },
-            container_attrs: { data: { collapsible_sections_target: "body", collapsible_sections_section: "reviewed-proposals" } } %>
-      <% else %>
-        <div class="<%= empty_state_classes %>" data-collapsible-sections-target="body" data-collapsible-sections-section="reviewed-proposals">
-          Proposals that you previously rejected and returned.
-        </div>
-      <% end %>
-    </div>
+  <% @presenter.ordered_sections.each do |section| %>
+    <% collapsed = @presenter.section_default_collapsed?(section) %>
+    <% list_container_classes = collapsed ? "w-full hidden" : "w-full" %>
+    <% case section %>
+    <% when :pending_proposals %>
+      <div class="mb-8" id="pending-proposals">
+        <%= render "courses/section_header", title: "Pending Proposals", count: @presenter.pending_proposals.size, section: "pending-proposals", collapsed: collapsed %>
+        <% if @presenter.pending_proposals.any? %>
+          <%= render "shared/list", rows: @presenter.pending_proposals, partial: "projects/list_item", item: :project, borderless_first: true,
+              locals: { student_name_overrides: @student_name_overrides },
+              container_classes: list_container_classes,
+              container_attrs: { data: { collapsible_sections_target: "body", collapsible_sections_section: "pending-proposals" } } %>
+        <% else %>
+          <div class="<%= empty_state_classes %> <%= "hidden" if collapsed %>" data-collapsible-sections-target="body" data-collapsible-sections-section="pending-proposals">
+            Proposals that are pending review from you will appear here.
+          </div>
+        <% end %>
+      </div>
+    <% when :pending_topics %>
+      <div class="mb-8" id="pending-topics">
+        <%= render "courses/section_header", title: "Pending Topics", count: @presenter.pending_topics.size, section: "pending-topics", collapsed: collapsed %>
+        <% if @presenter.pending_topics.any? %>
+          <%= render "shared/list", rows: @presenter.pending_topics, partial: "courses/topic_item", item: :topic, borderless_first: true,
+              locals: { linkable: true },
+              container_classes: list_container_classes,
+              container_attrs: { data: { collapsible_sections_target: "body", collapsible_sections_section: "pending-topics" } } %>
+        <% else %>
+          <div class="<%= empty_state_classes %> <%= "hidden" if collapsed %>" data-collapsible-sections-target="body" data-collapsible-sections-section="pending-topics">
+            Topics that are pending review from you will appear here.
+          </div>
+        <% end %>
+      </div>
+    <% when :supervised_projects %>
+      <div class="mb-8" id="supervised-projects">
+        <%= render "courses/section_header", title: "Supervised Projects", count: @presenter.supervised_projects.size, section: "supervised-projects", collapsed: collapsed %>
+        <% if @presenter.supervised_projects.any? %>
+          <%= render "shared/list", rows: @presenter.supervised_projects, partial: "projects/list_item", item: :project, borderless_first: true,
+              locals: { student_name_overrides: @student_name_overrides },
+              container_classes: list_container_classes,
+              container_attrs: { data: { collapsible_sections_target: "body", collapsible_sections_section: "supervised-projects" } } %>
+        <% else %>
+          <div class="<%= empty_state_classes %> <%= "hidden" if collapsed %>" data-collapsible-sections-target="body" data-collapsible-sections-section="supervised-projects">
+            Projects that are approved by you will appear here.
+          </div>
+        <% end %>
+      </div>
+    <% when :reviewed_proposals %>
+      <div class="mb-8" id="reviewed-proposals">
+        <%= render "courses/section_header", title: "Reviewed Proposals", count: @presenter.reviewed_proposals.size, section: "reviewed-proposals", collapsed: collapsed %>
+        <% if @presenter.reviewed_proposals.any? %>
+          <%= render "shared/list", rows: @presenter.reviewed_proposals, partial: "projects/list_item", item: :project, borderless_first: true,
+              locals: { student_name_overrides: @student_name_overrides },
+              container_classes: list_container_classes,
+              container_attrs: { data: { collapsible_sections_target: "body", collapsible_sections_section: "reviewed-proposals" } } %>
+        <% else %>
+          <div class="<%= empty_state_classes %> <%= "hidden" if collapsed %>" data-collapsible-sections-target="body" data-collapsible-sections-section="reviewed-proposals">
+            Proposals that you previously rejected and returned.
+          </div>
+        <% end %>
+      </div>
+    <% when :reviewed_topics %>
+      <div class="mb-8" id="reviewed-topics">
+        <%= render "courses/section_header", title: "Reviewed Topics", count: @presenter.reviewed_topics.size, section: "reviewed-topics", collapsed: collapsed %>
+        <% if @presenter.reviewed_topics.any? %>
+          <%= render "shared/list", rows: @presenter.reviewed_topics, partial: "courses/topic_item", item: :topic, borderless_first: true,
+              locals: { linkable: true },
+              container_classes: list_container_classes,
+              container_attrs: { data: { collapsible_sections_target: "body", collapsible_sections_section: "reviewed-topics" } } %>
+        <% else %>
+          <div class="<%= empty_state_classes %> <%= "hidden" if collapsed %>" data-collapsible-sections-target="body" data-collapsible-sections-section="reviewed-topics">
+            Topics that you previously rejected and returned.
+          </div>
+        <% end %>
+      </div>
+    <% end %>
   <% end %>
 </div>

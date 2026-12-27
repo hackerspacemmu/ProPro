@@ -1,4 +1,4 @@
-<% topic_instance = topic.topic_instances.order(:version).last %>
+<% topic_instance = topic.topic_instances.max_by { |ti| [ti.version.to_i, ti.created_at.to_i, ti.id.to_i] } %>
 
 <% if topic_instance %>
   <% status_key = topic.status.to_s.downcase
@@ -15,7 +15,7 @@
   hide_owner = local_assigns.fetch(:hide_owner, false)
   render_options = {
     path: path,
-    linkable: policy(topic).show?,
+    linkable: local_assigns.fetch(:linkable) { policy(topic).show? },
     icon: "topic",
     title: topic_instance.title.presence || "Untitled Topic",
     meta_parts: hide_owner ? [] : [topic.owner_name],

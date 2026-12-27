@@ -39,19 +39,19 @@ class CoursesController < ApplicationController
       @incoming_proposals = @course.projects.where(supervisor_enrolment: @current_user_enrolment).proposals
     end
 
-    @topic_list = policy_scope(@course.topics, policy_scope_class: TopicPolicy::Scope)
-
     # For To Review tab
     @pending_proposals = @incoming_proposals.select { |p| p.current_status == 'pending' }
     @reviewed_proposals = @incoming_proposals.select { |p| %w[redo rejected].include?(p.current_status) }
-    @pending_topics = if @current_user_enrolment&.coordinator?
-                        @topic_list.select do |topic|
-                          topic.lecturer? && topic.owner != current_user &&
-                            %w[pending redo rejected].include?(topic.status.to_s)
-                        end
-                      else
-                        []
-                      end
+    if @current_user_enrolment&.coordinator? && @course.toggle_topics?
+      lecturer_topics = policy_scope(@course.topics, policy_scope_class: TopicPolicy::Scope)
+                        .where(status: %i[pending redo rejected])
+                        .where.not(owner: current_user)
+                        .includes(:course, :owner, :topic_instances)
+      @pending_topics, @reviewed_topics = lecturer_topics.partition(&:pending?)
+    else
+      @pending_topics = []
+      @reviewed_topics = []
+    end
 
     # For Supervised Projects tab (Ticket 6)
     @approved_projects = @my_student_projects.select(&:approved?)
@@ -62,6 +62,7 @@ class CoursesController < ApplicationController
       pending_proposals: @pending_proposals,
       reviewed_proposals: @reviewed_proposals,
       pending_topics: @pending_topics,
+      reviewed_topics: @reviewed_topics,
       course_description: @description,
       file_link: @course.file_link,
       submission_state: submission_state_for(@current_user_enrolment),

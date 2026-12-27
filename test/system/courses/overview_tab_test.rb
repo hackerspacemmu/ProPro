@@ -258,3 +258,105 @@ class OverviewTabMobileTest < BrowserSystemTestCase
     assert_no_page_overflow
   end
 end
+
+class OverviewCollapsibleSectionsTest < BrowserSystemTestCase
+  test 'toggling a single section persists only that section without freezing untouched default-collapsed sections' do
+    course = create(:course, course_description: 'Course overview brief')
+    lecturer = create(:user, :staff)
+    lecturer_enr = create(:enrolment, :lecturer, user: lecturer, course: course)
+    student = create(:user)
+    create(:enrolment, :student, user: student, course: course)
+
+    storage_key = "propro:overview-sections:user:#{lecturer.id}:course:#{course.id}"
+
+    login_as(lecturer)
+    visit course_path(course)
+    wait_for_turbo
+    page.execute_script("window.localStorage.removeItem(#{storage_key.to_json})")
+    visit course_path(course)
+    wait_for_turbo
+
+    assert_selector '#supervised-projects [data-collapsible-sections-target="toggle"][data-collapsible-sections-section="supervised-projects"][aria-expanded="true"]'
+    assert_selector '#pending-proposals [data-collapsible-sections-target="toggle"][data-collapsible-sections-section="pending-proposals"][aria-expanded="false"]'
+    assert_selector '#proposal-guidelines [data-collapsible-sections-target="toggle"][data-collapsible-sections-section="project-details"][aria-expanded="false"]'
+
+    # Scripted click mirrors SidebarCollapseTest: cold headless Chrome workers
+    # under parallel test:system intermittently swallow the first trusted click.
+    find('#supervised-projects [data-collapsible-sections-target="toggle"][data-collapsible-sections-section="supervised-projects"]').execute_script('this.click()')
+
+    assert_selector '#supervised-projects [data-collapsible-sections-target="toggle"][data-collapsible-sections-section="supervised-projects"][aria-expanded="false"]'
+    saved_raw = page.evaluate_script("window.localStorage.getItem(#{storage_key.to_json})")
+    assert_equal({ 'supervised-projects' => true }, JSON.parse(saved_raw))
+
+    # When a new pending proposal arrives, pending-proposals must float to the top expanded
+    # because it was never frozen in localStorage, while supervised-projects stays collapsed.
+    pending_project = create(:project, course: course, owner: student, owner_type: 'User',
+                                       supervisor_enrolment: lecturer_enr, status: :pending)
+    create(:project_instance, project: pending_project, supervisor_enrolment: lecturer_enr,
+                              created_by: student, status: :pending, title: 'Fresh Proposal')
+
+    visit course_path(course)
+    wait_for_turbo
+
+    assert_selector '#supervised-projects [data-collapsible-sections-target="toggle"][data-collapsible-sections-section="supervised-projects"][aria-expanded="false"]'
+    assert_selector '#pending-proposals [data-collapsible-sections-target="toggle"][data-collapsible-sections-section="pending-proposals"][aria-expanded="true"]'
+    within '#pending-proposals' do
+      assert_text 'Fresh Proposal'
+    end
+  end
+
+  test 'toggleAll collapses and expands all sections and persists across reloads' do
+    course = create(:course, course_description: 'Course overview brief')
+    lecturer = create(:user, :staff)
+    lecturer_enr = create(:enrolment, :lecturer, user: lecturer, course: course)
+    student = create(:user)
+    create(:enrolment, :student, user: student, course: course)
+
+    approved_project = create(:project, course: course, owner: student, owner_type: 'User',
+                                        supervisor_enrolment: lecturer_enr, status: :approved)
+    create(:project_instance, project: approved_project, supervisor_enrolment: lecturer_enr,
+                              created_by: student, status: :approved, title: 'Approved Capstone')
+
+    storage_key = "propro:overview-sections:user:#{lecturer.id}:course:#{course.id}"
+
+    login_as(lecturer)
+    visit course_path(course)
+    wait_for_turbo
+    page.execute_script("window.localStorage.removeItem(#{storage_key.to_json})")
+    visit course_path(course)
+    wait_for_turbo
+
+    click_button 'Collapse all'
+
+    assert_button 'Expand all'
+    assert_no_text 'Approved Capstone'
+    assert_selector '#supervised-projects [data-collapsible-sections-target="toggle"][aria-expanded="false"]'
+    assert_selector '#reviewed-proposals [data-collapsible-sections-target="toggle"][aria-expanded="false"]'
+    assert_selector '#pending-proposals [data-collapsible-sections-target="toggle"][aria-expanded="false"]'
+
+    visit course_path(course)
+    wait_for_turbo
+
+    assert_button 'Expand all'
+    assert_no_text 'Approved Capstone'
+    assert_selector '#supervised-projects [data-collapsible-sections-target="toggle"][aria-expanded="false"]'
+    assert_selector '#reviewed-proposals [data-collapsible-sections-target="toggle"][aria-expanded="false"]'
+
+    click_button 'Expand all'
+
+    assert_button 'Collapse all'
+    assert_text 'Approved Capstone'
+    assert_selector '#supervised-projects [data-collapsible-sections-target="toggle"][aria-expanded="true"]'
+    assert_selector '#reviewed-proposals [data-collapsible-sections-target="toggle"][aria-expanded="true"]'
+    assert_selector '#pending-proposals [data-collapsible-sections-target="toggle"][aria-expanded="true"]'
+    assert_selector '#proposal-guidelines [data-collapsible-sections-target="toggle"][aria-expanded="true"]'
+
+    visit course_path(course)
+    wait_for_turbo
+
+    assert_button 'Collapse all'
+    assert_text 'Approved Capstone'
+    assert_selector '#supervised-projects [data-collapsible-sections-target="toggle"][aria-expanded="true"]'
+    assert_selector '#proposal-guidelines [data-collapsible-sections-target="toggle"][aria-expanded="true"]'
+  end
+end
