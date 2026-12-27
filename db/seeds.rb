@@ -789,7 +789,7 @@ lecturer_3_topic_1_no_groups_instance_1 = TopicInstance.create!(
   version: 1,
   created_by: lecturer3,
   title: 'Difficult Topic Lecturer 3 no 1',
-  status: :pending
+  status: :approved
 )
 
 lecturer_3_topic_2_no_groups_instance_1 = TopicInstance.create!(
