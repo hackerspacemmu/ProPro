@@ -8,10 +8,31 @@ import { Controller } from "@hotwired/stimulus";
 // with its row-list body ([data-collapsible-sections-target="body"]) by a
 // shared data-collapsible-sections-section value — the same pairing mental
 // model as expandable-rows, but block-shaped and independent of the Groups
-// table (which htmx-swaps its tbody). Sections load expanded (per the
-// mockup); no state persistence.
+// table (which htmx-swaps its tbody).
+//
+// When a storage-key value is provided, collapsed/expanded state is persisted
+// per section in localStorage. Without a saved entry for a section, the
+// initial DOM state (whether the body has the "hidden" class) is preserved.
 export default class extends Controller {
   static targets = ["toggle", "body", "toggleAllIcon", "toggleAllLabel"];
+  static values = { storageKey: String };
+
+  connect() {
+    const savedState = this.loadState();
+
+    this.bodyTargets.forEach((body) => {
+      const section = body.dataset.collapsibleSectionsSection;
+      const collapsed = Object.prototype.hasOwnProperty.call(savedState, section)
+        ? Boolean(savedState[section])
+        : body.classList.contains("hidden");
+
+      body.classList.toggle("hidden", collapsed);
+      const header = this.findToggle(section);
+      if (header) this.setChevron(header, collapsed);
+    });
+
+    this.syncToggleAll();
+  }
 
   toggle(event) {
     const header = event.currentTarget;
@@ -20,6 +41,7 @@ export default class extends Controller {
 
     const collapsed = body.classList.toggle("hidden");
     this.setChevron(header, collapsed);
+    this.saveState();
     this.syncToggleAll();
   }
 
@@ -42,10 +64,13 @@ export default class extends Controller {
       if (header) this.setChevron(header, collapsed);
     });
 
+    this.saveState();
     this.syncToggleAll();
   }
 
   syncToggleAll() {
+    if (!this.hasToggleAllIconTarget || !this.hasToggleAllLabelTarget) return;
+
     const allCollapsed = this.bodyTargets.every((body) =>
       body.classList.contains("hidden"),
     );
@@ -72,5 +97,34 @@ export default class extends Controller {
   setChevron(header, collapsed) {
     const chevron = header.querySelector("[data-collapsible-sections-chevron]");
     chevron?.classList.toggle("rotate-180", collapsed);
+    header.setAttribute("aria-expanded", String(!collapsed));
+  }
+
+  loadState() {
+    if (!this.hasStorageKeyValue || !this.storageKeyValue) return {};
+
+    try {
+      const raw = window.localStorage.getItem(this.storageKeyValue);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+
+  saveState() {
+    if (!this.hasStorageKeyValue || !this.storageKeyValue) return;
+
+    const state = {};
+    this.bodyTargets.forEach((body) => {
+      state[body.dataset.collapsibleSectionsSection] =
+        body.classList.contains("hidden");
+    });
+
+    try {
+      window.localStorage.setItem(this.storageKeyValue, JSON.stringify(state));
+    } catch {
+      // Ignore storage quota or privacy-mode errors.
+    }
   }
 }
