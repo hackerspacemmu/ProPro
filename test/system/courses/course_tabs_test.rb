@@ -187,4 +187,48 @@ class CourseTabsTest < ApplicationSystemTestCase
     assert_no_selector '#pending-topics'
     assert_no_selector '#reviewed-topics'
   end
+
+  test 'lecturer overview orders pending 2-tier FIFO, supervised A-Z by owner, and reviewed redo before rejected' do
+    alice = create(:user, name: 'Alice')
+    zara = create(:user, name: 'Zara')
+
+    # Pending: v2 resubmission created earlier should still trail v1 first-round submission
+    p_resub = create(:project, course: @course, owner: zara, supervisor_enrolment: @lecturer_enrolment, status: :pending)
+    create(:project_instance, project: p_resub, supervisor_enrolment: @lecturer_enrolment, created_by: zara,
+                              version: 2, status: :pending, title: 'Resubmitted Proposal', created_at: 3.days.ago)
+
+    p_first = create(:project, course: @course, owner: alice, supervisor_enrolment: @lecturer_enrolment, status: :pending)
+    create(:project_instance, project: p_first, supervisor_enrolment: @lecturer_enrolment, created_by: alice,
+                              version: 1, status: :pending, title: 'First Round Proposal', created_at: 1.day.ago)
+
+    # Supervised: Alice before Zara
+    s_zara = create(:project, course: @course, owner: zara, supervisor_enrolment: @lecturer_enrolment, status: :approved)
+    create(:project_instance, project: s_zara, supervisor_enrolment: @lecturer_enrolment, created_by: zara,
+                              status: :approved, title: 'Zara Approved Project')
+
+    s_alice = create(:project, course: @course, owner: alice, supervisor_enrolment: @lecturer_enrolment, status: :approved)
+    create(:project_instance, project: s_alice, supervisor_enrolment: @lecturer_enrolment, created_by: alice,
+                              status: :approved, title: 'Alice Approved Project')
+
+    # Reviewed: redo before rejected even when rejected is newer
+    r_rejected = create(:project, course: @course, owner: zara, supervisor_enrolment: @lecturer_enrolment, status: :rejected)
+    create(:project_instance, project: r_rejected, supervisor_enrolment: @lecturer_enrolment, created_by: zara,
+                              status: :rejected, title: 'Rejected Proposal', updated_at: 5.minutes.ago)
+
+    r_redo = create(:project, course: @course, owner: alice, supervisor_enrolment: @lecturer_enrolment, status: :redo)
+    create(:project_instance, project: r_redo, supervisor_enrolment: @lecturer_enrolment, created_by: alice,
+                              status: :redo, title: 'Redo Proposal', updated_at: 2.days.ago)
+
+    login_as @lecturer_user
+    visit course_path(@course)
+
+    pending_text = find('#pending-proposals').text
+    assert_operator pending_text.index('First Round Proposal'), :<, pending_text.index('Resubmitted Proposal')
+
+    supervised_text = find('#supervised-projects').text
+    assert_operator supervised_text.index('Alice Approved Project'), :<, supervised_text.index('Zara Approved Project')
+
+    reviewed_text = find('#reviewed-proposals').text
+    assert_operator reviewed_text.index('Redo Proposal'), :<, reviewed_text.index('Rejected Proposal')
+  end
 end

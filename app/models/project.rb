@@ -47,7 +47,11 @@ class Project < ApplicationRecord
   end
 
   def current_instance
-    project_instances.order(version: :desc).first
+    if project_instances.loaded?
+      project_instances.max_by { |pi| [pi.version.to_i, pi.created_at.to_i, pi.id.to_i] }
+    else
+      project_instances.order(version: :desc).first
+    end
   end
 
   def current_status

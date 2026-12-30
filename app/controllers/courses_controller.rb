@@ -30,13 +30,15 @@ class CoursesController < ApplicationController
     @current_status = @project&.current_status || 'not_submitted'
     @my_student_projects = []
     @incoming_proposals = []
-    if @current_user_enrolment&.coordinator?
-      supervisor_enrolment = @lecturer_enrolment || @current_user_enrolment
-      @my_student_projects = @course.projects.supervised_by(supervisor_enrolment).approved
-      @incoming_proposals = @course.projects.where(supervisor_enrolment: supervisor_enrolment).proposals
-    elsif @current_user_enrolment&.lecturer?
-      @my_student_projects = @course.projects.supervised_by(@current_user_enrolment).approved
-      @incoming_proposals = @course.projects.where(supervisor_enrolment: @current_user_enrolment).proposals
+    supervisor_enrolment = if @current_user_enrolment&.coordinator?
+                             @lecturer_enrolment || @current_user_enrolment
+                           elsif @current_user_enrolment&.lecturer?
+                             @current_user_enrolment
+                           end
+
+    if supervisor_enrolment
+      @my_student_projects = @course.projects.supervised_by(supervisor_enrolment).approved.includes(:owner, :project_instances)
+      @incoming_proposals = @course.projects.where(supervisor_enrolment: supervisor_enrolment).proposals.includes(:owner, :project_instances)
     end
 
     # For To Review tab
@@ -67,7 +69,8 @@ class CoursesController < ApplicationController
       file_link: @course.file_link,
       submission_state: submission_state_for(@current_user_enrolment),
       submission: @project,
-      toggle_topics: @course.toggle_topics
+      toggle_topics: @course.toggle_topics,
+      student_name_overrides: @student_name_overrides
     )
   end
 
